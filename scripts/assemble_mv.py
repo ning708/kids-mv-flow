@@ -26,7 +26,48 @@ def probe_video(path):
     return int(info["width"]), int(info["height"]), float(info.get("duration", 5.0))
 
 
-def assemble_mv(storyboard_path, clips_dir, output_path, width=None, height=None, fps=24):
+def _build_draft_overlay_video(shots, total_dur, out_path, fps=10):
+    """Render a tiny 280x38 RGBA overlay video showing 'shot_XX | XX.Xs' via Pillow."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    w, h = 280, 38
+    try:
+        font = ImageFont.load_default(size=20)
+    except TypeError:
+        font = ImageFont.load_default()
+
+    total_frames = int(math.ceil(total_dur * fps))
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "rawvideo", "-pix_fmt", "rgba",
+        "-s", f"{w}x{h}", "-r", str(fps),
+        "-i", "-",
+        "-c:v", "png", "-pix_fmt", "rgba",
+        out_path,
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    shot_idx = 0
+    for f_idx in range(total_frames):
+        t = f_idx / fps
+        while shot_idx + 1 < len(shots) and t >= float(shots[shot_idx]["end"]):
+            shot_idx += 1
+        sid = shots[shot_idx]["id"]
+        label = f"{sid} | {t:05.1f}s"
+
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(im)
+        draw.rounded_rectangle([0, 0, w - 1, h - 1], radius=8, fill=(0, 0, 0, 175))
+        draw.text((12, 8), label, font=font, fill=(255, 255, 255, 255))
+        proc.stdin.write(im.tobytes())
+
+    proc.stdin.close()
+    _, err = proc.communicate()
+    if proc.returncode != 0:
+        raise RuntimeError(f"Overlay render failed:\n{err.decode(errors='ignore')[-1000:]}")
+
+
+def assemble_mv(storyboard_path, clips_dir, output_path, width=None, height=None, fps=24, draft_overlay=False):
     with open(storyboard_path, "r", encoding="utf-8") as f:
         sb = json.load(f)
 
@@ -86,17 +127,34 @@ def assemble_mv(storyboard_path, clips_dir, output_path, width=None, height=None
             "-c", "copy", concat_video,
         ])
 
-        run([
-            "ffmpeg", "-y",
-            "-i", concat_video,
-            "-i", audio_file,
-            "-map", "0:v:0", "-map", "1:a:0",
-            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-            "-t", f"{total_dur:.3f}",
-            "-movflags", "+faststart",
-            output_path,
-        ])
-    print(f"Assembled {len(shots)} shots ({target_w}x{target_h} @ {fps}fps) -> {output_path}")
+        if draft_overlay:
+            overlay_mov = os.path.join(tmpdir, "overlay.mov")
+            _build_draft_overlay_video(shots, total_dur, overlay_mov, fps=10)
+            run([
+                "ffmpeg", "-y",
+                "-i", concat_video,
+                "-i", overlay_mov,
+                "-i", audio_file,
+                "-filter_complex", "[0:v][1:v]overlay=10:10:shortest=1[v]",
+                "-map", "[v]", "-map", "2:a:0",
+                "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                "-t", f"{total_dur:.3f}",
+                "-movflags", "+faststart",
+                output_path,
+            ])
+        else:
+            run([
+                "ffmpeg", "-y",
+                "-i", concat_video,
+                "-i", audio_file,
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                "-t", f"{total_dur:.3f}",
+                "-movflags", "+faststart",
+                output_path,
+            ])
+    print(f"Assembled {len(shots)} shots ({target_w}x{target_h} @ {fps}fps, draft_overlay={draft_overlay}) -> {output_path}")
 
 
 def build_contact_sheet(storyboard_path, clips_dir, grid_path, cols=4):
@@ -171,11 +229,12 @@ if __name__ == "__main__":
     parser.add_argument("--output", default="")
     parser.add_argument("--grid", default="")
     parser.add_argument("--cols", type=int, default=4)
+    parser.add_argument("--draft-overlay", action="store_true", help="Burn shot ID + live seconds onto top-left for draft review")
     args = parser.parse_args()
 
     if args.images_dir and args.grid:
         build_image_contact_sheet(args.storyboard, args.images_dir, args.grid, cols=args.cols)
     if args.clips_dir and args.output:
-        assemble_mv(args.storyboard, args.clips_dir, args.output)
+        assemble_mv(args.storyboard, args.clips_dir, args.output, draft_overlay=args.draft_overlay)
         if args.grid and not args.images_dir:
             build_contact_sheet(args.storyboard, args.clips_dir, args.grid, cols=args.cols)

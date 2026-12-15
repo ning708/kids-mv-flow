@@ -71,9 +71,9 @@ Instruct the `browser` subagent to:
    - Mode: **`视频 -> 首尾帧` (Frames to Video)** — attach the approved `2K` first-frame keyframe from the Flow library as the **start frame** (keep prompt focused on motion/camera; if a shot triggers a false-positive safety filter, credits are refunded automatically—rephrase gently and retry).
    - Model: `Omni 1.2 Flash`, Aspect Ratio: `16:9`, Resolution: `360p`, Duration: `5 秒`, Count: `x1` (`5` credits/clip).
 2. Copy downloaded `.mp4` files into `<workspace>/clips_360p/shot_01.mp4 ...`.
-3. Assemble the draft MV and `contact_sheet` preview grid using [assemble_mv.py](./scripts/assemble_mv.py):
+3. Assemble the draft MV **with top-left shot ID + live timestamp burn-in (`--draft-overlay`)** so screenshots immediately identify any problematic shot/second, plus the `contact_sheet` preview grid using [assemble_mv.py](./scripts/assemble_mv.py):
    ```bash
-   python3 <skill_dir>/scripts/assemble_mv.py --storyboard storyboard.json --clips-dir clips_360p --output draft_360p.mp4 --grid storyboard_preview_grid.jpg
+   python3 <skill_dir>/scripts/assemble_mv.py --storyboard storyboard.json --clips-dir clips_360p --output draft_360p.mp4 --grid storyboard_preview_grid.jpg --draft-overlay
    ```
 4. Present `draft_360p.mp4`, `storyboard_preview_grid.jpg`, and **a Markdown table in the conversation listing every shot** (Shot ID, time range, lyric, and clickable `file://` link to each individual `clips_360p/shot_XX.mp4` file) so the user can easily click and inspect any shot directly.
 
@@ -86,7 +86,7 @@ Only re-roll shots the user flags (back up old clips to `clips_360p_v1_backup/`)
 ## Step 6: Free `720p` Upscale & Clean Master Assembly
 
 1. Once all shots are approved, instruct the `browser` subagent (in batches of 7–8) to upscale the exact approved cards via **`720p 已高清重塑`** (`0` credits). For re-rolled shots, specify the exact **revised card title** so the old card is not upscaled by mistake.
-2. Copy all `720p` clips to `<workspace>/clips_720p/` and run:
+2. Copy all `720p` clips to `<workspace>/clips_720p/` and run **WITHOUT `--draft-overlay`** so the final `720p` master is completely clean (no shot/timestamp burn-ins):
    ```bash
    python3 <skill_dir>/scripts/assemble_mv.py --storyboard storyboard.json --clips-dir clips_720p --output mv_720p.mp4 --grid ""
    ```
