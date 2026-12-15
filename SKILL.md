@@ -26,10 +26,11 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
      ```bash
      python -c "import shutil, librosa, faster_whisper, PIL; print('Python deps OK | ffmpeg:', shutil.which('ffmpeg'), '| node:', shutil.which('node'))"
      ```
-2. **Browser Subagent for Google Flow**: Google Flow (`https://flow.google.com/`) has no official API. Always delegate Flow UI operations to the `browser` subagent (`Model: "flash"`), reusing the same `conversationId` / tab across steps. If not signed in, pause and ask the user to sign in manually in the browser pane.
-3. **Concept Art First (Mandatory)**: You **MUST** generate all character and scene 2K concept art images first (`0` credits in Step 3) and obtain explicit user approval **before** generating any video clips in Step 4. Never skip concept art to go straight to text-to-video.
-4. **Never rely on `uploads/` on Google domains**: Automated `setInputFiles` is blocked on Google protected domains. Generate all character and scene concept art **directly inside the Flow project** (`0` credits) and leave them in the project library so video shots can attach them via `视频 -> 素材` (Ingredients to Video).
-5. **Draft at `360p`, Upscale to `720p` for Free**: Generate draft clips at `360p` (`5` credits/clip with `Omni 1.2 Flash`), review and re-roll only flawed shots, then batch-upscale all approved clips via `720p 已高清重塑` (`0` credits).
+2. **Use Local Python/CLI for Media Files (Never `read_file`)**: Audio (`.wav`/`.mp3`) and video (`.mp4`) files are large binaries. **NEVER** use the agent's `read_file` tool to read them directly; always inspect/process them using local Python (`wave`, `librosa`, `faster-whisper`) or `ffprobe`/`ffmpeg` via `run_command`.
+3. **Browser Subagent for Google Flow**: Google Flow (`https://flow.google.com/`) has no official API. Always delegate Flow UI operations to the `browser` subagent (`Model: "flash"`), reusing the same `conversationId` / tab across steps. If not signed in, pause and ask the user to sign in manually in the browser pane.
+4. **Concept Art First (Mandatory)**: You **MUST** generate all character and scene 2K concept art images first (`0` credits in Step 3) and obtain explicit user approval **before** generating any video clips in Step 4. Never skip concept art to go straight to text-to-video.
+5. **Never rely on `uploads/` on Google domains**: Automated `setInputFiles` is blocked on Google protected domains. Generate all character and scene concept art **directly inside the Flow project** (`0` credits) and leave them in the project library so video shots can attach them via `视频 -> 素材` (Ingredients to Video).
+6. **Draft at `360p`, Upscale to `720p` for Free**: Generate draft clips at `360p` (`5` credits/clip with `Omni 1.2 Flash`), review and re-roll only flawed shots, then batch-upscale all approved clips via `720p 已高清重塑` (`0` credits).
 
 ---
 
