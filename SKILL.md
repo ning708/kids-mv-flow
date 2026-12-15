@@ -1,0 +1,98 @@
+---
+name: kids-mv-flow
+description: >-
+  End-to-end workflow for turning a Suno children's song (.wav/.mp3) into a 720p
+  animated kids' MV with character consistency, synced karaoke subtitles, and
+  optional 2K covers using local Python/FFmpeg/Remotion plus the browser
+  subagent operating Google Flow (flow.google.com). Use when the user asks to
+  create an animated MV or music video from a song/audio file via Google Flow.
+---
+
+# Kids MV Production Workflow (Suno + Google Flow + Remotion)
+
+Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while minimizing Google Flow credit usage and preventing character drift.
+
+## Prerequisites & Key Rules
+
+1. **Local Environment Dependencies (Check First on a New Machine)**:
+   Before starting Step 1, verify that the local machine has the required CLI tools and Python packages:
+   - **System binaries**: `python3`, `ffmpeg` & `ffprobe` (for audio/video assembly), `node` & `npm` (v18+ for Remotion subtitle rendering).
+     - macOS install: `brew install ffmpeg node`
+   - **Python packages**: `librosa`, `numpy`, `faster-whisper`, `Pillow` (`PIL`).
+     - Install: `pip3 install librosa numpy faster-whisper pillow`
+   - **Quick check command**:
+     ```bash
+     python3 -c "import librosa, faster_whisper, PIL; print('Python deps OK')" && ffmpeg -version | head -n 1 && node -v
+     ```
+2. **Browser Subagent for Google Flow**: Google Flow (`https://flow.google.com/`) has no official API. Always delegate Flow UI operations to the `browser` subagent (`Model: "flash"`), reusing the same `conversationId` / tab across steps. If not signed in, pause and ask the user to sign in manually in the browser pane.
+3. **Never rely on `uploads/` on Google domains**: Automated `setInputFiles` is blocked on Google protected domains. Generate all character and scene concept art **directly inside the Flow project** (`0` credits) and leave them in the project library so video shots can attach them via `视频 -> 素材` (Ingredients to Video).
+4. **Draft at `360p`, Upscale to `720p` for Free**: Generate draft clips at `360p` (`5` credits/clip with `Omni 1.2 Flash`), review and re-roll only flawed shots, then batch-upscale all approved clips via `720p 已高清重塑` (`0` credits).
+
+---
+
+## Step 1: Analyze Audio & Align Lyrics
+
+1. Run [analyze_audio.py](./scripts/analyze_audio.py) on the user's audio file to extract duration, BPM, and word-level timestamps:
+   ```bash
+   python3 <skill_dir>/scripts/analyze_audio.py "<audio_path>" --output audio_analysis_raw.json
+   ```
+2. Ask the user to confirm/correct homophones in the transcribed lyrics (or use their original Suno lyrics as `initial_prompt` to re-align), plus confirm **art style** (e.g., Pixar 3D cartoon), **characters** (e.g., 3–4 yr Chinese boy & girl), and **aspect ratio** (`16:9` or `9:16`).
+
+## Step 2: Create Storyboard (`storyboard.json`)
+
+1. Split the song duration into **4.5–5.5s** shots (`shots` array in `storyboard.json`) so each shot matches the corresponding lyric action.
+2. Define 3–4 `concept_art` items (protagonists + 1–2 core backgrounds) and map `refs` on every shot.
+3. Save `storyboard.json` in the workspace root.
+
+## Step 3: Generate 2K Concept Art in Google Flow (`0` Credits)
+
+Instruct the `browser` subagent to:
+1. Create a new project on `https://flow.google.com/`.
+2. Set Mode = **Image (`图片`)**, Aspect Ratio = `16:9` (or `9:16`), Count = `x1`, Model = `Nano Banana 3` (`2K`).
+3. Generate the concept art images, **keep them in the Flow project library**, and download `2K 原始大小 (2K)` to `browser_sandbox/downloads/`.
+4. Copy them to `<workspace>/concept_art/` and get user approval before generating videos.
+
+## Step 4: Generate `360p` Draft Clips in Batches & Assemble Draft MV
+
+1. Send batches of **5 shots** to the `browser` subagent:
+   - Mode: `视频 -> 素材` (Ingredients to Video)
+   - Model: `Omni 1.2 Flash`, Aspect Ratio: `16:9`, Resolution: `360p`, Duration: `5 秒`, Count: `x1` (`5` credits/clip)
+   - Attach the exact `refs` from `storyboard.json` for each shot.
+2. Copy downloaded `.mp4` files into `<workspace>/clips_360p/shot_01.mp4 ...`.
+3. Assemble the draft MV and `contact_sheet` preview grid using [assemble_mv.py](./scripts/assemble_mv.py):
+   ```bash
+   python3 <skill_dir>/scripts/assemble_mv.py --storyboard storyboard.json --clips-dir clips_360p --output draft_360p.mp4 --grid storyboard_preview_grid.jpg
+   ```
+4. Present `draft_360p.mp4`, `storyboard_preview_grid.jpg`, and **a Markdown table in the conversation listing every shot** (Shot ID, time range, lyric, and clickable `file://` link to each individual `clips_360p/shot_XX.mp4` file) so the user can easily click and inspect any shot directly.
+
+## Step 5: Targeted Re-rolls (If Needed)
+
+Only re-roll shots the user flags (back up old clips to `clips_360p_v1_backup/`). Common fixes:
+- **Extra/hallucinated characters**: Replace 360° spinning/orbiting camera prompts with a **steady front-facing shot** and add explicit count constraints (`Strictly ONLY TWO toddlers in the entire scene, strictly NO third child and NO other people`).
+- **Wrong vehicle/character facing direction** (e.g., train reversing): Unbind front-facing reference images or generate a dedicated rear-view `2K` concept art image (`0` credits) and bind that instead.
+
+## Step 6: Free `720p` Upscale & Clean Master Assembly
+
+1. Once all shots are approved, instruct the `browser` subagent (in batches of 7–8) to upscale the exact approved cards via **`720p 已高清重塑`** (`0` credits). For re-rolled shots, specify the exact **revised card title** so the old card is not upscaled by mistake.
+2. Copy all `720p` clips to `<workspace>/clips_720p/` and run:
+   ```bash
+   python3 <skill_dir>/scripts/assemble_mv.py --storyboard storyboard.json --clips-dir clips_720p --output mv_720p.mp4 --grid ""
+   ```
+3. Verify output resolution (`1280x720`) and duration with `ffprobe`.
+
+## Step 7: Remotion Karaoke Subtitles & `.srt` Export
+
+1. Export a standard `.srt` file from the verified word-level timestamps.
+2. Scaffold a lightweight Remotion project in `<workspace>/remotion/`:
+   - Copy `mv_720p.mp4` to `remotion/public/mv_720p.mp4`.
+   - Load a child-friendly cartoon font (e.g., `ZCOOLKuaiLe-Regular.ttf` in `remotion/public/fonts/`).
+   - Render intro/outro title cards and per-character karaoke highlighting (e.g., `元气蜜桃奶昔` palette: `#FFFDF7` unsung / `#FDE047` active / `#FEF08A` sung with `#FB7185` / `#F97316` stroke) using `spring()` animations.
+   - Render final subtitled MP4 (`BypassSandbox: true` for headless Chromium):
+     ```bash
+     cd remotion && npx remotion render <CompositionId> ../mv_720p_subtitled.mp4 --codec=h264 --crf=18
+     ```
+
+## Step 8: Optional 2K Covers (`16:9` & `9:16`)
+
+1. Generate clean text-free `2K` poster art in Flow (`Nano Banana 3`, `0` credits) with protagonist + key prop references attached and clean headroom reserved at the top.
+2. Render crisp 3D puffy Chinese title lettering locally with Python `Pillow` (multi-layer stroke + gradient + drop shadow) to avoid AI text artifacts.
