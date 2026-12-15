@@ -28,7 +28,11 @@ def main():
     bpm = round(float(np.atleast_1d(tempo)[0]), 2)
     print(f"Duration: {dur:.2f}s | BPM: {bpm} | Beats: {len(beat_frames)}")
 
-    model = WhisperModel(args.model, device="cpu", compute_type="int8", local_files_only=True)
+    try:
+        model = WhisperModel(args.model, device="cpu", compute_type="int8", local_files_only=True)
+    except Exception:
+        print(f"Downloading faster-whisper '{args.model}' model (first run)...")
+        model = WhisperModel(args.model, device="cpu", compute_type="int8")
     segments, _ = model.transcribe(
         args.audio_path,
         language=args.language,

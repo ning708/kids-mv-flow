@@ -50,7 +50,7 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
 ## Step 3: Generate 2K Concept Art in Google Flow (`0` Credits)
 
 Instruct the `browser` subagent to:
-1. Create a new project on `https://flow.google.com/`.
+1. Check and report the user's current remaining Google Flow credit balance, then create a new project on `https://flow.google.com/`.
 2. Set Mode = **Image (`图片`)**, Aspect Ratio = `16:9` (or `9:16`), Count = `x1`, Model = `Nano Banana 3` (`2K`).
 3. Generate the concept art images, **keep them in the Flow project library**, and download `2K 原始大小 (2K)` to `browser_sandbox/downloads/`.
 4. Copy them to `<workspace>/concept_art/` and get user approval before generating videos.
@@ -60,7 +60,7 @@ Instruct the `browser` subagent to:
 1. Send batches of **5 shots** to the `browser` subagent:
    - Mode: `视频 -> 素材` (Ingredients to Video)
    - Model: `Omni 1.2 Flash`, Aspect Ratio: `16:9`, Resolution: `360p`, Duration: `5 秒`, Count: `x1` (`5` credits/clip)
-   - Attach the exact `refs` from `storyboard.json` for each shot.
+   - Attach the exact `refs` from `storyboard.json` for each shot. If a shot triggers a false-positive safety filter (credits are refunded automatically), rephrase the prompt gently and retry.
 2. Copy downloaded `.mp4` files into `<workspace>/clips_360p/shot_01.mp4 ...`.
 3. Assemble the draft MV and `contact_sheet` preview grid using [assemble_mv.py](./scripts/assemble_mv.py):
    ```bash
@@ -88,7 +88,7 @@ Only re-roll shots the user flags (back up old clips to `clips_360p_v1_backup/`)
 1. Export a standard `.srt` file from the verified word-level timestamps.
 2. Scaffold a lightweight Remotion project in `<workspace>/remotion/`:
    - Copy `mv_720p.mp4` to `remotion/public/mv_720p.mp4`.
-   - Load a child-friendly cartoon font (e.g., `ZCOOLKuaiLe-Regular.ttf` in `remotion/public/fonts/`).
+   - Load a child-friendly cartoon font (e.g., download `ZCOOLKuaiLe-Regular.ttf` from `https://github.com/google/fonts/raw/main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf` into `remotion/public/fonts/`, with system fallback `"Yuanti SC", "Microsoft YaHei", sans-serif`).
    - Render intro/outro title cards and per-character karaoke highlighting (e.g., `元气蜜桃奶昔` palette: `#FFFDF7` unsung / `#FDE047` active / `#FEF08A` sung with `#FB7185` / `#F97316` stroke) using `spring()` animations.
    - Render final subtitled MP4 (`BypassSandbox: true` for headless Chromium):
      ```bash
