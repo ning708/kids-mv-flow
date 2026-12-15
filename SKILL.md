@@ -33,6 +33,7 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
 6. **First-Frame Keyframe First (Mandatory)**: After Step 3A, do **NOT** jump straight to video generation. First generate a `2K` **First-Frame Keyframe** (`首帧定稿图`, `0` credits in Step 3B) for every shot in Image mode, inspect them visually (contact sheet + individual files) to eliminate **4-eye artifacts, deformed hands, extra people, and outfit color drift** at `0` cost, and only animate approved keyframes into video in Step 4.
 7. **Never rely on `uploads/` on Google domains**: Automated `setInputFiles` is blocked on Google protected domains. Generate all global concept art and per-shot first-frame keyframes **directly inside the Flow project** (`0` credits) and leave them in the project library so they can be attached directly in-page.
 8. **Draft at `360p`, Upscale to `720p` for Free**: Generate draft clips at `360p` (`5` credits/clip with `Omni 1.2 Flash`), review and re-roll only flawed shots, then batch-upscale all approved clips via `720p 已高清重塑` (`0` credits).
+9. **Reuse Clips for Repeated Lyrics (Save Credits)**: Songs often repeat choruses or phrases. During Step 2 (`storyboard.json`), detect repeated lyric sections and default to **reusing** the first generated clip via `"source_clip": "shot_XX"` (optionally `"mirror": true` for variety) instead of generating new frames/videos—saving 20%–40% of credits. If no suitable reusable shot exists or the user wants fresh visuals for that repeat, generate a new shot as usual.
 
 ---
 
@@ -47,8 +48,9 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
 ## Step 2: Create Storyboard (`storyboard.json`)
 
 1. Split the song duration into **4.5–5.5s** shots (`shots` array in `storyboard.json`) so each shot matches the corresponding lyric action.
-2. Define 3–4 `concept_art` items (protagonists + 1–2 core backgrounds) and map `refs` on every shot.
-3. Save `storyboard.json` in the workspace root.
+2. Mark any repeated chorus/lyric shots that can share an earlier shot's visuals with `"source_clip": "shot_XX"` (and optionally `"mirror": true`); shots with `"source_clip"` skip Step 3B, Step 4 generation, and Step 6 upscaling. (If no reusable shot fits or the user prefers new visuals, keep them as normal newly generated shots.)
+3. Define 3–4 `concept_art` items (protagonists + 1–2 core backgrounds) and map `refs` on every newly generated shot.
+4. Save `storyboard.json` in the workspace root and show the storyboard table (clearly marking new vs. reused shots and estimated credit cost).
 
 ## Step 3A: Generate Global 2K Concept Art in Google Flow (`0` Credits)
 

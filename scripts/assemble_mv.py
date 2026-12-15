@@ -53,7 +53,8 @@ def _build_draft_overlay_video(shots, total_dur, out_path, fps=10):
         while shot_idx + 1 < len(shots) and t >= float(shots[shot_idx]["end"]):
             shot_idx += 1
         sid = shots[shot_idx]["id"]
-        label = f"{sid} | {t:05.1f}s"
+        src_id = shots[shot_idx].get("source_clip")
+        label = f"{sid} (<-{src_id}) | {t:05.1f}s" if src_id else f"{sid} | {t:05.1f}s"
 
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(im)
@@ -75,7 +76,8 @@ def assemble_mv(storyboard_path, clips_dir, output_path, width=None, height=None
     shots = sb["shots"]
     total_dur = float(sb["duration_sec"])
 
-    first_clip = os.path.join(clips_dir, f"{shots[0]['id']}.mp4")
+    first_clip_id = shots[0].get("source_clip") or shots[0]["id"]
+    first_clip = os.path.join(clips_dir, f"{first_clip_id}.mp4")
     src_w, src_h, _ = probe_video(first_clip)
     target_w = width or src_w
     target_h = height or src_h
@@ -84,9 +86,10 @@ def assemble_mv(storyboard_path, clips_dir, output_path, width=None, height=None
         segment_files = []
         for idx, shot in enumerate(shots):
             sid = shot["id"]
-            clip_path = os.path.join(clips_dir, f"{sid}.mp4")
+            src_id = shot.get("source_clip") or sid
+            clip_path = os.path.join(clips_dir, f"{src_id}.mp4")
             if not os.path.exists(clip_path):
-                raise FileNotFoundError(f"Missing clip: {clip_path}")
+                raise FileNotFoundError(f"Missing clip for {sid} (source={src_id}): {clip_path}")
 
             dur = round(float(shot["end"]) - float(shot["start"]), 3)
             _, _, clip_dur = probe_video(clip_path)
@@ -97,6 +100,8 @@ def assemble_mv(storyboard_path, clips_dir, output_path, width=None, height=None
                 f"crop={target_w}:{target_h}",
                 f"fps={fps}",
             ]
+            if shot.get("mirror"):
+                vf_parts.append("hflip")
             if dur > clip_dur:
                 pts_factor = dur / max(0.1, clip_dur)
                 vf_parts.append(f"setpts={pts_factor:.4f}*PTS")
@@ -167,15 +172,17 @@ def build_contact_sheet(storyboard_path, clips_dir, grid_path, cols=4):
         thumbs = []
         for idx, shot in enumerate(shots):
             sid = shot["id"]
-            clip_path = os.path.join(clips_dir, f"{sid}.mp4")
+            src_id = shot.get("source_clip") or sid
+            clip_path = os.path.join(clips_dir, f"{src_id}.mp4")
             thumb_path = os.path.join(tmpdir, f"{idx:02d}.png")
             run([
                 "ffmpeg", "-y", "-ss", "2.0", "-i", clip_path,
                 "-vframes", "1",
-                "-vf", "scale=480:270:force_original_aspect_ratio=increase,crop=480:270",
+                "-vf", "scale=480:270:force_original_aspect_ratio=increase,crop=480:270" + (",hflip" if shot.get("mirror") else ""),
                 thumb_path,
             ])
-            thumbs.append((thumb_path, f"{sid} ({shot['start']:.1f}s-{shot['end']:.1f}s)"))
+            tag = f"{sid}<-{src_id}" if shot.get("source_clip") else sid
+            thumbs.append((thumb_path, f"{tag} ({shot['start']:.1f}s-{shot['end']:.1f}s)"))
 
         from PIL import Image, ImageDraw
         grid = Image.new("RGB", (cols * 480, rows * 270), (20, 20, 20))
