@@ -16,13 +16,15 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
 
 1. **Local Environment Dependencies (Check First on a New Machine)**:
    Before starting Step 1, verify that the local machine has the required CLI tools and Python packages:
-   - **System binaries**: `python3`, `ffmpeg` & `ffprobe` (for audio/video assembly), `node` & `npm` (v18+ for Remotion subtitle rendering).
-     - macOS install: `brew install ffmpeg node`
+   - **System binaries**: `python3` (or `python` on Windows), `ffmpeg` & `ffprobe` (for audio/video assembly), `node` & `npm` (v18+ for Remotion subtitle rendering).
+     - **macOS**: `brew install ffmpeg node`
+     - **Windows (PowerShell)**: `winget install Gyan.FFmpeg OpenJS.NodeJS.LTS`
+     - **Linux (Ubuntu/Debian)**: `sudo apt update && sudo apt install -y ffmpeg nodejs npm`
    - **Python packages**: `librosa`, `numpy`, `faster-whisper`, `Pillow` (`PIL`).
-     - Install: `pip3 install librosa numpy faster-whisper pillow`
-   - **Quick check command**:
+     - Install (all OS): `pip3 install librosa numpy faster-whisper pillow` (or `pip install ...` on Windows)
+   - **Cross-platform quick check**:
      ```bash
-     python3 -c "import librosa, faster_whisper, PIL; print('Python deps OK')" && ffmpeg -version | head -n 1 && node -v
+     python -c "import shutil, librosa, faster_whisper, PIL; print('Python deps OK | ffmpeg:', shutil.which('ffmpeg'), '| node:', shutil.which('node'))"
      ```
 2. **Browser Subagent for Google Flow**: Google Flow (`https://flow.google.com/`) has no official API. Always delegate Flow UI operations to the `browser` subagent (`Model: "flash"`), reusing the same `conversationId` / tab across steps. If not signed in, pause and ask the user to sign in manually in the browser pane.
 3. **Concept Art First (Mandatory)**: You **MUST** generate all character and scene 2K concept art images first (`0` credits in Step 3) and obtain explicit user approval **before** generating any video clips in Step 4. Never skip concept art to go straight to text-to-video.
