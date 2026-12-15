@@ -28,9 +28,11 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
      ```
 2. **Use Local Python/CLI for Media Files (Never `read_file`)**: Audio (`.wav`/`.mp3`) and video (`.mp4`) files are large binaries. **NEVER** use the agent's `read_file` tool to read them directly; always inspect/process them using local Python (`wave`, `librosa`, `faster-whisper`) or `ffprobe`/`ffmpeg` via `run_command`.
 3. **Browser Subagent for Google Flow**: Google Flow (`https://flow.google.com/`) has no official API. Always delegate Flow UI operations to the `browser` subagent (`Model: "flash"`), reusing the same `conversationId` / tab across steps. If not signed in, pause and ask the user to sign in manually in the browser pane.
-4. **Concept Art First (Mandatory)**: You **MUST** generate all character and scene 2K concept art images first (`0` credits in Step 3) and obtain explicit user approval **before** generating any video clips in Step 4. Never skip concept art to go straight to text-to-video.
-5. **Never rely on `uploads/` on Google domains**: Automated `setInputFiles` is blocked on Google protected domains. Generate all character and scene concept art **directly inside the Flow project** (`0` credits) and leave them in the project library so video shots can attach them via `视频 -> 素材` (Ingredients to Video).
-6. **Draft at `360p`, Upscale to `720p` for Free**: Generate draft clips at `360p` (`5` credits/clip with `Omni 1.2 Flash`), review and re-roll only flawed shots, then batch-upscale all approved clips via `720p 已高清重塑` (`0` credits).
+4. **Concept Art & Reference Lock (Mandatory)**: You **MUST** generate all character and scene 2K concept art images first (`0` credits in Step 3A) and obtain explicit user approval **before** generating any per-shot keyframes or videos. Whenever a prompt includes **main characters**, you **MUST** attach the corresponding character concept art (e.g., `ref_01_kids`) in Google Flow—never run pure text-to-image/video for main-character shots, to prevent face/outfit color drift.
+5. **Strict Reference Attachment Verification (Mandatory)**: Before clicking Generate in Google Flow for any shot, the `browser` subagent **MUST** verify in the prompt input bar that **every** required reference image in `storyboard.json` (`refs`, e.g., all 2 or 3 original concept art thumbnails) is actually attached and visible. Never submit if any expected reference image is missing.
+6. **First-Frame Keyframe First (Mandatory)**: After Step 3A, do **NOT** jump straight to video generation. First generate a `2K` **First-Frame Keyframe** (`首帧定稿图`, `0` credits in Step 3B) for every shot in Image mode, inspect them visually (contact sheet + individual files) to eliminate **4-eye artifacts, deformed hands, extra people, and outfit color drift** at `0` cost, and only animate approved keyframes into video in Step 4.
+7. **Never rely on `uploads/` on Google domains**: Automated `setInputFiles` is blocked on Google protected domains. Generate all global concept art and per-shot first-frame keyframes **directly inside the Flow project** (`0` credits) and leave them in the project library so they can be attached directly in-page.
+8. **Draft at `360p`, Upscale to `720p` for Free**: Generate draft clips at `360p` (`5` credits/clip with `Omni 1.2 Flash`), review and re-roll only flawed shots, then batch-upscale all approved clips via `720p 已高清重塑` (`0` credits).
 
 ---
 
@@ -48,20 +50,26 @@ Follow this hybrid pipeline to produce a cohesive, beat-synced animated MV while
 2. Define 3–4 `concept_art` items (protagonists + 1–2 core backgrounds) and map `refs` on every shot.
 3. Save `storyboard.json` in the workspace root.
 
-## Step 3: Generate 2K Concept Art in Google Flow (`0` Credits)
+## Step 3A: Generate Global 2K Concept Art in Google Flow (`0` Credits)
 
 Instruct the `browser` subagent to:
 1. Check and report the user's current remaining Google Flow credit balance, then create a new project on `https://flow.google.com/`.
 2. Set Mode = **Image (`图片`)**, Aspect Ratio = `16:9` (or `9:16`), Count = `x1`, Model = `Nano Banana 3` (`2K`).
-3. Generate the concept art images, **keep them in the Flow project library**, and download `2K 原始大小 (2K)` to `browser_sandbox/downloads/`.
-4. Copy them to `<workspace>/concept_art/` and get user approval before generating videos.
+3. Generate the global `concept_art` images (protagonists + core backgrounds), **keep them in the Flow project library**, and download `2K 原始大小 (2K)` to `browser_sandbox/downloads/`.
+4. Copy them to `<workspace>/concept_art/` and get user approval before proceeding.
 
-## Step 4: Generate `360p` Draft Clips in Batches & Assemble Draft MV
+## Step 3B: Generate Per-Shot First-Frame Keyframes (`首帧定稿图`, `0` Credits)
+
+1. In the same Flow project, stay in **Image (`图片`)** mode (`Nano Banana 3` `2K`, `16:9`, `x1`) and generate one `2K` **first-frame keyframe** for every shot in `storyboard.json` (`shot_01`–`shot_N`), **leaving all generated keyframes in the Flow project library**.
+2. **Mandatory Pre-Submit Check**: Any shot containing main characters **MUST** attach `ref_01_kids` plus its scene `refs`. Before clicking Generate, verify all expected 2 or 3 reference thumbnails are attached.
+3. Download all `2K` keyframes to `<workspace>/first_frames/shot_01.jpg ...`, build a numbered contact sheet `first_frames_grid.jpg` using [assemble_mv.py](./scripts/assemble_mv.py) (`--images-dir first_frames --grid first_frames_grid.jpg`), and output a Markdown table in the conversation with clickable `file://` links to each keyframe.
+4. **Visual Inspection Gate**: Let the user inspect `first_frames_grid.jpg` and individual frames. Re-roll any keyframe with 4 eyes, bad hands, wrong outfit colors, or extra people **at `0` credits in Image mode** until every shot's first frame passes visual inspection.
+
+## Step 4: Animate Approved First Frames into `360p` Draft Clips
 
 1. Send batches of **5 shots** to the `browser` subagent:
-   - Mode: `视频 -> 素材` (Ingredients to Video)
-   - Model: `Omni 1.2 Flash`, Aspect Ratio: `16:9`, Resolution: `360p`, Duration: `5 秒`, Count: `x1` (`5` credits/clip)
-   - Attach the exact `refs` from `storyboard.json` for each shot. If a shot triggers a false-positive safety filter (credits are refunded automatically), rephrase the prompt gently and retry.
+   - Mode: **`视频 -> 首尾帧` (Frames to Video)** — attach the approved `2K` first-frame keyframe from the Flow library as the **start frame** (keep prompt focused on motion/camera; if a shot triggers a false-positive safety filter, credits are refunded automatically—rephrase gently and retry).
+   - Model: `Omni 1.2 Flash`, Aspect Ratio: `16:9`, Resolution: `360p`, Duration: `5 秒`, Count: `x1` (`5` credits/clip).
 2. Copy downloaded `.mp4` files into `<workspace>/clips_360p/shot_01.mp4 ...`.
 3. Assemble the draft MV and `contact_sheet` preview grid using [assemble_mv.py](./scripts/assemble_mv.py):
    ```bash

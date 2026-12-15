@@ -133,15 +133,49 @@ def build_contact_sheet(storyboard_path, clips_dir, grid_path, cols=4):
     print(f"Created {cols}x{rows} contact sheet -> {grid_path}")
 
 
+def build_image_contact_sheet(storyboard_path, images_dir, grid_path, cols=4):
+    with open(storyboard_path, "r", encoding="utf-8") as f:
+        sb = json.load(f)
+    shots = sb["shots"]
+    rows = math.ceil(len(shots) / cols)
+
+    from PIL import Image, ImageDraw
+    grid = Image.new("RGB", (cols * 480, rows * 270), (20, 20, 20))
+    draw = ImageDraw.Draw(grid)
+    for i, shot in enumerate(shots):
+        sid = shot["id"]
+        img_path = None
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):
+            cand = os.path.join(images_dir, f"{sid}{ext}")
+            if os.path.exists(cand):
+                img_path = cand
+                break
+        if not img_path:
+            raise FileNotFoundError(f"Missing keyframe image for {sid} in {images_dir}")
+        col, row = i % cols, i // cols
+        x, y = col * 480, row * 270
+        img = Image.open(img_path).convert("RGB").resize((480, 270), Image.Resampling.LANCZOS)
+        grid.paste(img, (x, y))
+        label = f"{sid} ({shot['start']:.1f}s-{shot['end']:.1f}s)"
+        draw.rectangle([x, y, x + 220, y + 26], fill=(0, 0, 0))
+        draw.text((x + 8, y + 6), label, fill=(255, 255, 255))
+    grid.save(grid_path, quality=92)
+    print(f"Created {cols}x{rows} image contact sheet -> {grid_path}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--storyboard", required=True)
-    parser.add_argument("--clips-dir", required=True)
-    parser.add_argument("--output", required=True)
+    parser.add_argument("--clips-dir", default="")
+    parser.add_argument("--images-dir", default="")
+    parser.add_argument("--output", default="")
     parser.add_argument("--grid", default="")
     parser.add_argument("--cols", type=int, default=4)
     args = parser.parse_args()
 
-    assemble_mv(args.storyboard, args.clips_dir, args.output)
-    if args.grid:
-        build_contact_sheet(args.storyboard, args.clips_dir, args.grid, cols=args.cols)
+    if args.images_dir and args.grid:
+        build_image_contact_sheet(args.storyboard, args.images_dir, args.grid, cols=args.cols)
+    if args.clips_dir and args.output:
+        assemble_mv(args.storyboard, args.clips_dir, args.output)
+        if args.grid and not args.images_dir:
+            build_contact_sheet(args.storyboard, args.clips_dir, args.grid, cols=args.cols)
